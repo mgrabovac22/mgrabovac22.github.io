@@ -2,6 +2,7 @@ const recordGroups = ['sections', 'experience', 'education', 'projects', 'skills
 const textLists = ['credentials', 'volunteering', 'languages', 'softSkills', 'interests'];
 const stopIds = ['about', 'career', 'education', 'projects', 'qualifications', 'contact'];
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const portfolioFiles = { en: 'portfolio.json', hr: 'portfolio_hr.json' };
 
 export function localAsset(path) {
   if (typeof path !== 'string' || !/^[\w./-]+$/.test(path) || path.startsWith('/') || path.split('/').includes('..')) {
@@ -20,7 +21,8 @@ export function getLocale(source, requestedLanguage) {
   const language = requestedLanguage === 'hr' ? 'hr' : 'en';
   const localize = ({ en, hr, ...shared }) => ({ ...shared, ...en, ...(language === 'hr' ? hr : null) });
   const profile = localize(source.profile);
-  if (!profile.name || !source.copy?.[language]?.studio || !source.copy?.[language]?.drive ||
+  const copy = source.copy?.[language] ?? source.copy;
+  if (!profile.name || !copy?.studio || !copy?.drive ||
       !Array.isArray(source.homepage?.featuredProjects) || !Array.isArray(source.homepage?.technologies)) {
     throw new Error('Portfolio data is incomplete.');
   }
@@ -35,16 +37,18 @@ export function getLocale(source, requestedLanguage) {
   }
   if (panels.some(panel => !stopIds.includes(panel.section))) throw new Error('Portfolio panels must use an existing section ID.');
   const titles = Object.fromEntries(textLists.map(key => {
-    const list = source[key][language] ?? source[key].en;
+    const value = source[key];
+    const list = Array.isArray(value) ? value : value?.[language] ?? value?.en;
     if (!Array.isArray(list)) throw new Error('Expected a portfolio list for ' + key);
     return [key, list];
   }));
   const towers = source.towers.filter(tower => typeof tower.mark === 'string' && Number.isInteger(tower.level) && tower.level >= 1 && tower.level <= 3);
-  return { language, profile, ...groups, ...titles, panels, stops: sections, towers, homepage: source.homepage, t: source.copy[language] };
+  return { language, profile, ...groups, ...titles, panels, stops: sections, towers, homepage: source.homepage, t: copy };
 }
 
-export async function loadPortfolio(language) {
-  const response = await fetch('./portfolio.json', { cache: 'no-cache', signal: AbortSignal.timeout(4500) });
+export async function loadPortfolio(requestedLanguage) {
+  const language = requestedLanguage === 'hr' ? 'hr' : 'en';
+  const response = await fetch('./' + portfolioFiles[language], { cache: 'no-cache', signal: AbortSignal.timeout(4500) });
   if (!response.ok) throw new Error('Portfolio data is unavailable.');
   return getLocale(await response.json(), language);
 }

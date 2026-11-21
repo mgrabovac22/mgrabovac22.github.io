@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { renderSite } from './src/site.js';
+import { portfolioFiles } from './src/portfolio.js';
 
-const portfolioPath = new URL('./portfolio.json', import.meta.url);
-const readPortfolio = () => readFileSync(portfolioPath, 'utf8');
+const readPortfolio = file => readFileSync(new URL(file, import.meta.url), 'utf8');
+const readSource = language => JSON.parse(readPortfolio(portfolioFiles[language]));
 
 export default defineConfig({
   root: 'src',
@@ -12,16 +13,20 @@ export default defineConfig({
   base: './',
   plugins: [{
     name: 'portfolio-html',
-    transformIndexHtml: { order: 'pre', handler: (html, context) => renderSite(html, context, JSON.parse(readPortfolio())) },
+    transformIndexHtml: { order: 'pre', handler: (html, context) => renderSite(html, context, readSource) },
     configureServer(server) {
-      server.middlewares.use('/portfolio.json', (_request, response) => {
-        response.setHeader('Content-Type', 'application/json; charset=utf-8');
-        response.setHeader('Cache-Control', 'no-cache');
-        response.end(readPortfolio());
-      });
+      for (const file of Object.values(portfolioFiles)) {
+        server.middlewares.use('/' + file, (_request, response) => {
+          response.setHeader('Content-Type', 'application/json; charset=utf-8');
+          response.setHeader('Cache-Control', 'no-cache');
+          response.end(readPortfolio(file));
+        });
+      }
     },
     generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'portfolio.json', source: readPortfolio() });
+      for (const file of Object.values(portfolioFiles)) {
+        this.emitFile({ type: 'asset', fileName: file, source: readPortfolio(file) });
+      }
     },
   }],
   build: {

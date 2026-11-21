@@ -30,16 +30,19 @@ function laptop(data) {
   </div>`;
 }
 
-export function renderSite(html, context, source) {
+export function renderSite(html, context, readSource) {
   if (context.path.endsWith('/drive.html')) {
-    const { en, hr } = source.copy;
-    const title = escape(en.drive.title + ' — ' + source.profile.name);
+    const english = getLocale(readSource('en'), 'en');
+    const croatian = getLocale(readSource('hr'), 'hr');
+    const en = english.t.drive;
+    const hr = croatian.t.drive;
+    const title = escape(en.title + ' — ' + english.profile.name);
     return html.replace('<!-- drive-title -->', () => '<title>' + title + '</title>')
-      .replace('<!-- drive-description -->', () => `<meta name="description" content="${escape(en.drive.description)}">`)
-      .replace('data-copy="loading"', () => `data-copy="loading" data-unavailable="${escape(en.drive.unavailable)}" data-unavailable-hr="${escape(hr.drive.unavailable)}"`);
+      .replace('<!-- drive-description -->', () => `<meta name="description" content="${escape(en.description)}">`)
+      .replace('data-copy="loading"', () => `data-copy="loading" data-unavailable="${escape(en.unavailable)}" data-unavailable-hr="${escape(hr.unavailable)}"`);
   }
   const language = context.path.endsWith('/hr.html') ? 'hr' : 'en';
-  const data = getLocale(source, language);
+  const data = getLocale(readSource(language), language);
   const { profile, t } = data;
   const story = createStory(data);
   const name = escape(profile.name);
